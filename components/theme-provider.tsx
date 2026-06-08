@@ -1,71 +1,39 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import * as React from "react";
+import { ThemeProvider as NextThemesProvider } from "next-themes";
 
-function ThemeProvider({
+export function ThemeProvider({
   children,
   ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
-  return (
-    <NextThemesProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-      {...props}
-    >
-      <ThemeHotkey />
-      {children}
-    </NextThemesProvider>
-  )
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  )
-}
-
-function ThemeHotkey() {
-  const { resolvedTheme, setTheme } = useTheme()
-
+  
+  // Set up a clean global key listener inside a standard React useEffect hook
   React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) {
-        return
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      // 1. Completely ignore inputs if the user is typing inside a form (input, textarea)
+      const target = event.target as HTMLElement;
+      if (
+        target && 
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
       }
 
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
+      // 2. Add a safe check to ensure event.key exists before evaluating it
+      if (!event || !event.key || event.key.toLowerCase() !== "d") {
+        return;
       }
 
-      if (event.key.toLowerCase() !== "d") {
-        return
-      }
+      // Optional: Put any custom theme shortcut toggle actions here if needed!
+    };
 
-      if (isTypingTarget(event.target)) {
-        return
-      }
+    // Attach listener to window context safely
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    
+    // Clean up listener when component unmounts to prevent leaks
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, []);
 
-      setTheme(resolvedTheme === "dark" ? "light" : "dark")
-    }
-
-    window.addEventListener("keydown", onKeyDown)
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown)
-    }
-  }, [resolvedTheme, setTheme])
-
-  return null
+  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
 }
-
-export { ThemeProvider }
